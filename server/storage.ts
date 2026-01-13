@@ -1,38 +1,41 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { db } from "./db";
+import { projects, scenes, type InsertProject, type InsertScene } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
-  getUser(id: string): Promise<User | undefined>;
-  getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createProject(project: InsertProject): Promise<typeof projects.$inferSelect>;
+  getProject(id: number): Promise<(typeof projects.$inferSelect & { scenes: typeof scenes.$inferSelect[] }) | undefined>;
+  listProjects(): Promise<(typeof projects.$inferSelect)[]>;
+  updateProjectStatus(id: number, status: string, script?: any): Promise<void>;
+  addScene(scene: InsertScene): Promise<typeof scenes.$inferSelect>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
+export class DatabaseStorage implements IStorage {
+  async createProject(insertProject: InsertProject) {
+    const [project] = await db.insert(projects).values(insertProject).returning();
+    return project;
   }
 
-  async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+  async getProject(id: number) {
+    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    if (!project) return undefined;
+    
+    const projectScenes = await db.select().from(scenes).where(eq(scenes.projectId, id)).orderBy(scenes.order);
+    return { ...project, scenes: projectScenes };
   }
 
-  async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+  async listProjects() {
+    return db.select().from(projects).orderBy(desc(projects.createdAt));
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
-    return user;
+  async updateProjectStatus(id: number, status: string, script?: any) {
+    await db.update(projects).set({ status, script }).where(eq(projects.id, id));
+  }
+
+  async addScene(scene: InsertScene) {
+    const [newScene] = await db.insert(scenes).values(scene).returning();
+    return newScene;
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
