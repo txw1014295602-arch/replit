@@ -1,8 +1,8 @@
-# ShortsAI - AI-Powered Documentary Video Generator
+# ShortsAI - AI Video Generation Platform
 
 ## Overview
 
-ShortsAI is an AI-powered documentary video generation platform. Users provide a topic and duration, and the system generates a full documentary with AI-written scripts, AI-generated images for each scene, and a slideshow-style video player. The application uses a React frontend with Express backend, PostgreSQL database via Drizzle ORM, and OpenAI APIs through Replit AI Integrations for content generation.
+ShortsAI is a full-stack web application that generates AI-powered videos from text topics. Users enter a topic and desired duration, and the system uses OpenAI's APIs to generate a script, create video segments using Sora, and concatenate them into a final video. The application features a modern React frontend with a polished dark theme optimized for a TikTok-style mobile experience.
 
 ## User Preferences
 
@@ -11,64 +11,59 @@ Preferred communication style: Simple, everyday language.
 ## System Architecture
 
 ### Frontend Architecture
-- **Framework**: React 18 with TypeScript
-- **Routing**: Wouter (lightweight router)
-- **State Management**: TanStack React Query for server state with automatic polling for generation status
-- **Styling**: Tailwind CSS with shadcn/ui component library (New York style variant)
-- **Animations**: Framer Motion for page transitions and video player effects
-- **Build Tool**: Vite with custom plugins for Replit integration
-
-The frontend follows a pages/components structure under `client/src/`. Key pages include Home (project list + creation) and ProjectDetail (video player with scene slideshow). The video player implements auto-advancing scenes with progress indicators.
+- **Framework**: React with TypeScript, bundled with Vite
+- **Routing**: Wouter for lightweight client-side routing
+- **State Management**: TanStack React Query for server state with automatic polling for status updates
+- **UI Components**: Shadcn/ui component library with Radix UI primitives
+- **Styling**: Tailwind CSS with custom dark theme using CSS variables
+- **Animations**: Framer Motion for smooth transitions and page animations
+- **Fonts**: Outfit (display) and Plus Jakarta Sans (body)
 
 ### Backend Architecture
-- **Framework**: Express.js with TypeScript
-- **Database**: PostgreSQL with Drizzle ORM
-- **Schema Location**: `shared/schema.ts` (shared between client/server)
-- **API Pattern**: REST endpoints defined in `shared/routes.ts` with Zod validation
+- **Runtime**: Node.js with Express.js
+- **Language**: TypeScript compiled with TSX for development, esbuild for production
+- **API Design**: RESTful endpoints defined in shared routes with Zod validation
+- **Database ORM**: Drizzle ORM with PostgreSQL
+- **Build Process**: Custom build script that bundles client with Vite and server with esbuild
 
-The backend handles project CRUD operations and orchestrates AI content generation. When a project is created, background generation is triggered that:
-1. Generates a documentary script via OpenAI
-2. Creates AI images for each scene using `gpt-image-1` model
-3. Stores scene data with image URLs in the database
+### Data Storage
+- **Database**: PostgreSQL accessed via Drizzle ORM
+- **Schema Location**: `shared/schema.ts` contains all table definitions
+- **Core Tables**:
+  - `projects`: Stores video generation requests with topic, status, script, and final video URL
+  - `scenes`: Individual video segments linked to projects with order, caption, and video URLs
+  - `conversations` and `messages`: Chat functionality tables
 
-### Replit AI Integrations
-Located in `server/replit_integrations/`:
-- **Chat**: Conversation management with OpenAI streaming
-- **Image**: Image generation using `gpt-image-1` via Replit's OpenAI proxy
-- **Batch**: Utility for rate-limited concurrent API calls
+### Key Design Patterns
+- **Shared Types**: Schema and route definitions in `/shared` folder are used by both frontend and backend
+- **Path Aliases**: `@/` maps to client source, `@shared/` maps to shared modules
+- **API Response Validation**: Zod schemas validate both request inputs and response shapes
+- **Polling Strategy**: Frontend polls pending/generating projects every 2 seconds for real-time status updates
 
-These integrations use environment variables `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL` for API access.
-
-### Data Model
-- **Projects**: Store topic, status (pending/generating/completed/error), script JSON, duration
-- **Scenes**: Store image URL, caption, order, duration, linked to project via foreign key
-
-### Key Design Decisions
-1. **Shared Schema**: Database schema and API route definitions are shared between frontend and backend for type safety
-2. **Polling for Status**: Frontend polls every 2 seconds during generation to show real-time progress
-3. **Background Generation**: Video generation happens asynchronously after project creation returns immediately
-4. **Static Image Serving**: Generated images are saved to `client/public/generated_images/` and served statically
+### Video Generation Workflow
+1. User submits topic and duration
+2. Backend generates script using OpenAI chat completions
+3. Individual 12-second video segments created using Sora (OpenAI video API)
+4. Segments concatenated using ffmpeg into final video
+5. Status updates tracked through database and polled by frontend
 
 ## External Dependencies
 
+### AI Services (via Replit AI Integrations)
+- **OpenAI API**: Used for chat completions (script generation), image generation (gpt-image-1), and video generation (Sora/sora-2)
+- **Environment Variables**: `AI_INTEGRATIONS_OPENAI_API_KEY` and `AI_INTEGRATIONS_OPENAI_BASE_URL` for Replit proxy, standard `OPENAI_API_KEY` for direct access
+
 ### Database
 - **PostgreSQL**: Primary database, connection via `DATABASE_URL` environment variable
-- **Drizzle ORM**: Schema management and type-safe queries
-- **connect-pg-simple**: Session storage (available but not actively used for auth)
+- **Session Storage**: `connect-pg-simple` for session persistence
 
-### AI Services
-- **OpenAI API** (via Replit AI Integrations):
-  - Text generation for documentary scripts
-  - Image generation using `gpt-image-1` model
-  - Environment variables: `AI_INTEGRATIONS_OPENAI_API_KEY`, `AI_INTEGRATIONS_OPENAI_BASE_URL`
+### Media Processing
+- **ffmpeg**: System dependency for video concatenation (must be available in PATH)
 
-### Frontend Libraries
-- **shadcn/ui**: Full component library with Radix UI primitives
-- **TanStack React Query**: Data fetching and caching
-- **Framer Motion**: Animations
-- **date-fns**: Date formatting
-
-### Build & Development
-- **Vite**: Frontend bundler with HMR
-- **esbuild**: Server bundling for production
-- **tsx**: TypeScript execution for development
+### Key NPM Packages
+- `drizzle-orm` / `drizzle-kit`: Database ORM and migration tools
+- `@tanstack/react-query`: Server state management
+- `framer-motion`: Animation library
+- `date-fns`: Date formatting
+- `zod`: Runtime type validation
+- `p-limit` / `p-retry`: Batch processing utilities for rate-limited API calls

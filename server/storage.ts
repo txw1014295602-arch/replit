@@ -7,7 +7,9 @@ export interface IStorage {
   getProject(id: number): Promise<(typeof projects.$inferSelect & { scenes: typeof scenes.$inferSelect[] }) | undefined>;
   listProjects(): Promise<(typeof projects.$inferSelect)[]>;
   updateProjectStatus(id: number, status: string, script?: any): Promise<void>;
+  updateProject(id: number, data: Partial<typeof projects.$inferInsert>): Promise<void>;
   addScene(scene: InsertScene): Promise<typeof scenes.$inferSelect>;
+  updateScene(id: number, data: Partial<typeof scenes.$inferInsert>): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -32,9 +34,17 @@ export class DatabaseStorage implements IStorage {
     await db.update(projects).set({ status, script }).where(eq(projects.id, id));
   }
 
+  async updateProject(id: number, data: Partial<typeof projects.$inferInsert>) {
+    await db.update(projects).set(data).where(eq(projects.id, id));
+  }
+
   async addScene(scene: InsertScene) {
     const [newScene] = await db.insert(scenes).values(scene).returning();
     return newScene;
+  }
+
+  async updateScene(id: number, data: Partial<typeof scenes.$inferInsert>) {
+    await db.update(scenes).set(data).where(eq(scenes.id, id));
   }
 }
 

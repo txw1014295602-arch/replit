@@ -31,7 +31,7 @@ export function useProject(id: number) {
     // Poll frequently if pending or generating
     refetchInterval: (query) => {
       const status = query.state.data?.status;
-      return status === 'pending' || status?.startsWith('generating') ? 2000 : false;
+      return status === 'pending' || status?.startsWith('generating') || status === 'concatenating' ? 2000 : false;
     }
   });
 }

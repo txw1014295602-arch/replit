@@ -9,21 +9,22 @@ export * from "./models/chat";
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   topic: text("topic").notNull(),
-  status: text("status").notNull().default("pending"), // pending, generating, completed, error
+  status: text("status").notNull().default("pending"), // pending, generating_script, generating_videos, concatenating, completed, error
   script: jsonb("script").$type<any>(), // Store the raw script JSON
-  videoUrl: text("video_url"), // URL for the final stitched video
-  duration: integer("duration"), // total duration in seconds
+  videoUrl: text("video_url"), // Final concatenated video URL
+  duration: integer("duration"), // Desired video duration in seconds
   createdAt: timestamp("created_at").defaultNow(),
 });
 
 export const scenes = pgTable("scenes", {
   id: serial("id").primaryKey(),
   projectId: integer("project_id").notNull(),
-  imageUrl: text("image_url"),
-  videoUrl: text("video_url"), // For short dynamic video clips per scene
+  videoUrl: text("video_url"), // URL to the video segment
+  imageUrl: text("image_url"), // Keep for backward compatibility
   caption: text("caption").notNull(),
   order: integer("order").notNull(),
-  duration: integer("duration").default(5), // duration per scene in seconds
+  videoJobId: text("video_job_id"), // OpenAI video job ID for tracking
+  status: text("status").default("pending"), // pending, generating, completed, error
 });
 
 export const projectsRelations = relations(projects, ({ many }) => ({
@@ -40,6 +41,8 @@ export const scenesRelations = relations(scenes, ({ one }) => ({
 export const insertProjectSchema = createInsertSchema(projects).pick({
   topic: true,
   duration: true,
+}).extend({
+  duration: z.number().min(60).max(600).default(300), // 1-10 minutes, default 5 minutes
 });
 
 export type Project = typeof projects.$inferSelect;
