@@ -10,7 +10,6 @@ import fs from "fs";
 import path from "path";
 import express from "express";
 
-// Ensure generated images directory exists
 const GENERATED_DIR = path.join(process.cwd(), "client/public/generated_images");
 if (!fs.existsSync(GENERATED_DIR)) {
   fs.mkdirSync(GENERATED_DIR, { recursive: true });
@@ -20,15 +19,9 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Register integration routes
   registerChatRoutes(app);
   registerImageRoutes(app);
 
-  // Serve generated images
-  // In development, Vite serves public folder. In production/express, we might need this? 
-  // But putting it in client/public means Vite sees it. 
-  // However, dynamically added files might not be picked up immediately by Vite dev server without refresh.
-  // Let's add an express static route just in case.
   app.use("/generated_images", express.static(GENERATED_DIR));
 
   app.get(api.projects.list.path, async (req, res) => {
@@ -49,8 +42,7 @@ export async function registerRoutes(
       const input = api.projects.create.input.parse(req.body);
       const project = await storage.createProject(input);
       
-      // Start background generation
-      generateVideoContent(project.id, input.topic).catch(err => {
+      generateLongVideoContent(project.id, input.topic, input.duration || 60).catch(err => {
         console.error("Background generation failed:", err);
         storage.updateProjectStatus(project.id, "error");
       });
@@ -70,40 +62,41 @@ export async function registerRoutes(
   return httpServer;
 }
 
-async function generateVideoContent(projectId: number, topic: string) {
+async function generateLongVideoContent(projectId: number, topic: string, totalDuration: number) {
   try {
     await storage.updateProjectStatus(projectId, "generating_script");
 
-    // 1. Generate Script
+    const sceneCount = Math.max(5, Math.floor(totalDuration / 10)); // ~10 seconds per scene
+    
     const prompt = `
-      Create a short video script about "${topic}".
+      Create a long documentary-style video script about "${topic}".
+      The total duration should be around ${totalDuration} seconds.
       Return a JSON object with a "scenes" array.
       Each scene should have:
-      - "caption": A short text to display (max 10 words).
-      - "image_prompt": A detailed description for an image generator (DALL-E) to visualize this scene.
-      - "order": number (1, 2, 3...)
-      Generate exactly 3-5 scenes.
+      - "caption": A descriptive narrative text (20-40 words).
+      - "image_prompt": A highly detailed cinematic description for an image generator (e.g., "Photorealistic, 8k, cinematic lighting...")
+      - "duration": number (duration in seconds for this scene, roughly 10-15s)
+      - "order": number
+      Generate exactly ${sceneCount} scenes.
     `;
 
     const completion = await openai.chat.completions.create({
       model: "gpt-5.1",
       messages: [
-        { role: "system", content: "You are a creative video director. Output valid JSON." },
+        { role: "system", content: "You are a professional documentary filmmaker. Output valid JSON." },
         { role: "user", content: prompt }
       ],
       response_format: { type: "json_object" }
     });
 
-    const scriptContent = completion.choices[0].message.content;
-    const script = JSON.parse(scriptContent || "{}");
+    const script = JSON.parse(completion.choices[0].message.content || "{}");
     
     if (!script.scenes || !Array.isArray(script.scenes)) {
       throw new Error("Invalid script format");
     }
 
-    await storage.updateProjectStatus(projectId, "generating_images", script);
+    await storage.updateProjectStatus(projectId, "generating_visuals", script);
 
-    // 2. Generate Images
     for (const scene of script.scenes) {
       try {
         const imageBuffer = await generateImageBuffer(scene.image_prompt, "1024x1024");
@@ -114,20 +107,20 @@ async function generateVideoContent(projectId: number, topic: string) {
         
         await storage.addScene({
           projectId,
-          imageUrl: `/generated_images/${filename}`, // Use the relative path served by Express/Vite
+          imageUrl: `/generated_images/${filename}`,
           caption: scene.caption,
-          order: scene.order
+          order: scene.order,
+          duration: scene.duration || 10
         });
       } catch (imgErr) {
-        console.error(`Failed to generate image for scene ${scene.order}:`, imgErr);
-        // Continue with other scenes? Or fail? Let's continue.
+        console.error(`Failed to generate scene ${scene.order}:`, imgErr);
       }
     }
 
     await storage.updateProjectStatus(projectId, "completed");
 
   } catch (error) {
-    console.error("Generation workflow failed:", error);
+    console.error("Generation failed:", error);
     await storage.updateProjectStatus(projectId, "error");
   }
 }
