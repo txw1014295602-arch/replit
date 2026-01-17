@@ -7,7 +7,6 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import ProjectDetail from "@/pages/ProjectDetail";
 import AdminSettings from "@/pages/AdminSettings";
-import NotFound from "@/pages/not-found";
 
 function Router() {
   return (
