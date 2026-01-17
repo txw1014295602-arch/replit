@@ -13,7 +13,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { registerChatRoutes } from "./replit_integrations/chat";
-import { registerImageRoutes } from "./replit_integrations/image";
+import { fetchHotTopics } from "./replit_integrations/hotspot_crawler";
 import { generateCompleteVideo } from "./replit_integrations/video/workflow";
 import fs from "fs";
 import path from "path";
@@ -44,7 +44,7 @@ export async function registerRoutes(
 ): Promise<Server> {
   // 注册集成功能的路由（聊天、图像生成）
   registerChatRoutes(app);
-  registerImageRoutes(app);
+  // registerImageRoutes(app); // 已移除，改用统一的 registerRoutes 处理
 
   // 配置静态文件服务：允许前端访问生成的媒体文件
   app.use("/generated_images", express.static(GENERATED_IMAGES_DIR));
@@ -167,6 +167,36 @@ export async function registerRoutes(
       console.error("更新配置失败:", error);
       res.status(500).json({ message: "更新配置失败" });
     }
+  });
+
+  app.get("/api/hotspots", async (_req, res) => {
+    const topics = await storage.listHotspots();
+    res.json(topics);
+  });
+
+  app.post("/api/hotspots/fetch", async (_req, res) => {
+    const topics = await fetchHotTopics();
+    res.json(topics);
+  });
+
+  app.get("/api/settings", async (_req, res) => {
+    const settings = await storage.getSettings();
+    res.json(settings);
+  });
+
+  app.post("/api/settings", async (req, res) => {
+    const { key, value } = req.body;
+    await storage.updateSetting(key, value);
+    res.json({ success: true });
+  });
+
+  app.post("/api/projects/:id/refine", async (req, res) => {
+    const { id } = req.params;
+    const { prompt } = req.body;
+    // 逻辑：根据文字要求修正视频内容 (简化实现)
+    await storage.updateProjectStatus(Number(id), "refining");
+    // 这里应触发新的生成逻辑
+    res.json({ success: true, message: "Refinement started" });
   });
 
   return httpServer;

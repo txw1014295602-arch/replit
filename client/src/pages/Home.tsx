@@ -4,17 +4,25 @@ import { ProjectCard } from "@/components/ProjectCard";
 import { Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
 
+import { Link } from "wouter";
+import { Settings, Plus } from "lucide-react";
+
 export default function Home() {
   const { data: projects, isLoading } = useProjects();
 
   return (
     <div className="min-h-screen pb-20 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-purple-900/20 via-zinc-950 to-black">
       {/* Header */}
-      <header className="px-6 py-8 md:py-12 flex justify-center">
-        <h1 className="text-3xl md:text-5xl font-display font-extrabold tracking-tight text-center">
+      <header className="px-6 py-8 md:py-12 flex justify-between items-center max-w-4xl mx-auto">
+        <h1 className="text-3xl md:text-5xl font-display font-extrabold tracking-tight">
           <span className="text-white">Shorts</span>
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-600">AI</span>
         </h1>
+        <Link href="/admin">
+          <Button variant="ghost" size="icon" className="text-zinc-400 hover:text-white">
+            <Settings className="w-6 h-6" />
+          </Button>
+        </Link>
       </header>
 
       <main className="container max-w-4xl mx-auto px-4">

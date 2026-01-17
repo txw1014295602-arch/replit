@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { projects, scenes, type InsertProject, type InsertScene } from "@shared/schema";
+import { projects, scenes, hotspots, systemSettings, type InsertProject, type InsertScene } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
@@ -10,6 +10,10 @@ export interface IStorage {
   updateProject(id: number, data: Partial<typeof projects.$inferInsert>): Promise<void>;
   addScene(scene: InsertScene): Promise<typeof scenes.$inferSelect>;
   updateScene(id: number, data: Partial<typeof scenes.$inferInsert>): Promise<void>;
+  createHotspot(hotspot: any): Promise<any>;
+  listHotspots(): Promise<any[]>;
+  getSettings(): Promise<any[]>;
+  updateSetting(key: string, value: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -45,6 +49,28 @@ export class DatabaseStorage implements IStorage {
 
   async updateScene(id: number, data: Partial<typeof scenes.$inferInsert>) {
     await db.update(scenes).set(data).where(eq(scenes.id, id));
+  }
+
+  async createHotspot(hotspot: any) {
+    const [inserted] = await db.insert(hotspots).values(hotspot).returning();
+    return inserted;
+  }
+
+  async listHotspots() {
+    return db.select().from(hotspots).orderBy(desc(hotspots.createdAt));
+  }
+
+  async getSettings() {
+    return await db.select().from(systemSettings);
+  }
+
+  async updateSetting(key: string, value: string) {
+    await db.insert(systemSettings)
+      .values({ key, value })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: { value }
+      });
   }
 }
 
