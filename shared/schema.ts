@@ -67,6 +67,7 @@ export const scenes = pgTable("scenes", {
   imageUrl: text("image_url"),
   caption: text("caption").notNull(),
   order: integer("order").notNull(),
+  videoJobId: text("video_job_id"),
   status: text("status").default("pending"),
 });
 
