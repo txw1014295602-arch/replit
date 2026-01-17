@@ -4,7 +4,11 @@
       "Bash(npm run check:*)",
       "Bash(npx tsc:*)",
       "Bash(timeout 10 npm run dev:*)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(tree:*)",
+      "Bash(wc:*)",
+      "Bash(createdb:*)",
+      "Bash(npm run db:push:*)"
     ]
   }
 }

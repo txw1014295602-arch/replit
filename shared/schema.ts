@@ -13,6 +13,9 @@ export const projects = pgTable("projects", {
   script: jsonb("script").$type<any>(), // Store the raw script JSON
   videoUrl: text("video_url"), // Final concatenated video URL
   duration: integer("duration"), // Desired video duration in seconds
+  projectType: text("project_type").default("manual"), // manual, hot_topic, text_to_video, video_slice
+  sourceVideoUrl: text("source_video_url"), // For video slicing: original video URL
+  hotTopicData: jsonb("hot_topic_data").$type<any>(), // For hot topic projects: store topic data
   createdAt: timestamp("created_at").defaultNow(),
 });
 
